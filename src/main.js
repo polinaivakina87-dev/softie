@@ -113,6 +113,8 @@ async function openFile(file) {
   if (!file || busy) return;
   if (!['image/jpeg','image/png','image/webp'].includes(file.type)) { toast('Выберите изображение JPG, PNG или WebP.'); return; }
   if (file.size > 20 * 1024 * 1024) { toast('Изображение слишком большое. Максимум — 20 МБ.'); return; }
+  const mode = importMode;
+  let uploadedPhoto = false;
   setBusy(true, 'Открываем вашу фотографию…');
   try {
     const url = URL.createObjectURL(file);
@@ -124,12 +126,15 @@ async function openFile(file) {
     c.width = Math.round(image.width * scale); c.height = Math.round(image.height * scale);
     c.getContext('2d').drawImage(image, 0, 0, c.width, c.height); const data = c.toDataURL('image/png');
     remember();
-    if (importMode === 'result') { state.generated = data; state.generatedPalette = state.palette; state.generatedColors = state.palette === 'custom' ? [...state.customColors] : null; }
+    if (mode === 'result') { state.generated = data; state.generatedPalette = state.palette; state.generatedColors = state.palette === 'custom' ? [...state.customColors] : null; }
     else { state.source = data; state.sourceName = file.name; state.generated = null; state.generatedPalette = null; state.generatedColors = null; }
     state.demo = false; original = false;
-    await refreshImages(); sync(); toast(importMode === 'result' ? 'Результат генерации загружен.' : 'Фото загружено. Можно менять цвет или создать AI-стилизацию.');
+    await refreshImages(); sync();
+    uploadedPhoto = mode === 'photo';
+    if (!uploadedPhoto) toast('Результат генерации загружен.');
   } catch (e) { toast(e.message || 'Не удалось открыть файл.'); }
   finally { $('#file').value = ''; setBusy(false); }
+  if (uploadedPhoto) await generateIllustration({automatic:true});
 }
 $('#upload').onclick = () => pick(); $('#upload-new').onclick = () => pick(); $('#file').onchange = e => openFile(e.target.files[0]);
 $('#import-result').onclick = () => { $('#ai-dialog').close(); pick('result'); };
@@ -245,7 +250,11 @@ $('#save').onclick = async () => {
     $('#export-dialog').close(); dirty = false; toast('Постер скачан.');
   } catch (e) {toast(e.message);} finally {$('#save').disabled=false;}
 };
-// The optional AI connector is separate from all free, local editing operations.
+// Only explicit photo uploads start automatic generation. Demo, undo, style
+// changes and imported results never start paid requests.
+$('#upload-new').innerHTML = `${icon('plus')}Загрузить фото → 3D`;
+$('#upload-new').insertAdjacentHTML('afterend','<p class="modal-footnote">После загрузки сразу создаём 3D-иллюстрацию. Фото отправляется в OpenAI; генерация оплачивается автором студии.</p>');
+$('#ai').innerHTML = `${icon('spark')}Настройки AI ${icon('arrow')}`;
 const apiBase = (window.SOFTIE_API_BASE || '').replace(/\/$/,'');
 const aiDialog = $('#ai-dialog');
 aiDialog.querySelector('h1').textContent = 'AI-стилизация';
@@ -272,22 +281,37 @@ async function checkApi() {
 $('#ai').onclick = () => { aiDialog.showModal(); checkApi(); };
 function stylePrompt() {return `Transform the uploaded photograph into a playful surreal 3D art-poster illustration. Preserve the recognizable main subject, composition and identity. Use rounded inflated ${state.style==='clay'?'clay':state.style==='acid'?'glossy toy':'soft frosted glass and clay'} forms, soft bloom, tactile materials, analog film grain and dreamy lighting. Color palette: ${paletteFor(state).colors.map((color,i)=>`${['primary','accent','secondary','light'][i]} ${color}`).join(', ')}. Detail level ${state.detail}/100. Keep generous negative space for typography. No text, letters, signatures, watermarks or logos. Do not copy objects from style references. Portrait art direction, charming and contemporary.`;}
 $('#copy-prompt').onclick = async () => { const prompt=stylePrompt();try{await navigator.clipboard.writeText(prompt);toast('Описание стиля скопировано. Приложите к нему фото.');}catch{$('#prompt-fallback').hidden=false;$('#prompt-fallback').value=prompt;$('#prompt-fallback').select();} };
-$('#generate').onclick = async () => {
-  if (busy || !aiConfig?.configured) return;
-  const code=$('#access-code').value; if(aiConfig.requiresCode&&!code) {$('#access-code').focus();return;}
-  const generationRevision = revision;
-  aiDialog.close(); setBusy(true,'Создаём объёмную иллюстрацию…');
+async function generateIllustration({automatic=false}={}) {
+  if (busy) return;
+  setBusy(true,'Проверяем подключение…');
+  let errorMessage = '';
   try {
+    await checkApi();
+    if (!aiConfig?.configured) throw Error($('#ai-status').textContent);
+    const code=$('#access-code').value;
+    if (aiConfig.requiresCode&&!code) {
+      if (!aiDialog.open) aiDialog.showModal();
+      $('#access-code').focus();
+      return;
+    }
+    const generationRevision = revision;
+    aiDialog.close(); setBusy(true,'Создаём объёмную иллюстрацию…');
     const c = document.createElement('canvas'), scale=Math.min(1,1600/Math.max(sourceImage.width,sourceImage.height));c.width=Math.round(sourceImage.width*scale);c.height=Math.round(sourceImage.height*scale);c.getContext('2d').drawImage(sourceImage,0,0,c.width,c.height);
-    const r = await fetch(`${apiBase}/api/generate`,{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Code':code},body:JSON.stringify({image:c.toDataURL('image/jpeg',.9),palette:state.palette,colors:state.palette==='custom'?[...state.customColors]:undefined,style:state.style,detail:state.detail,format:state.format,quality:$('#ai-quality').value}),signal:AbortSignal.timeout(240000)});
+    const r = await fetch(`${apiBase}/api/generate`,{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Code':code},body:JSON.stringify({image:c.toDataURL('image/jpeg',.9),palette:state.palette,colors:state.palette==='custom'?[...state.customColors]:undefined,style:state.style,detail:state.detail,format:state.format,quality:automatic?'low':$('#ai-quality').value}),signal:AbortSignal.timeout(240000)});
     const result = await r.json(); if(!r.ok)throw Error(result.error||'Не удалось создать иллюстрацию.');
     if(!/^data:image\/png;base64,/.test(result.image))throw Error('Сервер вернул неизвестный формат изображения.');
     await getImage(result.image);
     if(revision!==generationRevision)throw Error('Проект изменился во время генерации.');
     remember();state.generated=result.image;state.generatedPalette=state.palette;state.generatedColors=state.palette==='custom'?[...state.customColors]:null;state.demo=false;original=false;await refreshImages();sync();toast('AI-иллюстрация готова.');
-  } catch(e) {toast(e.name==='TimeoutError'?'Генерация не ответила вовремя. Не повторяйте сразу: запрос мог быть оплачен.':e.message||'Сервер генерации недоступен.');}
-  finally {setBusy(false);}
-};
+  } catch(e) {
+    errorMessage=e.name==='TimeoutError'?'Генерация не ответила вовремя. Не повторяйте сразу: запрос мог быть оплачен.':e.message||'Сервер генерации недоступен.';
+    toast(errorMessage);
+  } finally {
+    setBusy(false);
+    if (errorMessage) {$('#status').textContent=errorMessage;$('#status').hidden=false;}
+  }
+}
+$('#generate').onclick = () => generateIllustration();
 window.addEventListener('resize', fit);
 window.addEventListener('beforeunload', e => {if(dirty||busy||motion.exporting){e.preventDefault();e.returnValue='';}});
 try {await refreshImages();sync();render();} catch(e){toast(e.message);$('#status').textContent='Загрузите фотографию, чтобы начать';$('#status').hidden=false;}
