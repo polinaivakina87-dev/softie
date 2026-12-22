@@ -273,9 +273,12 @@ async function checkApi() {
     const r = await fetch(`${apiBase}/api/config`, {signal:AbortSignal.timeout(8000)});
     if (!r.ok || !r.headers.get('content-type')?.includes('application/json')) throw Error();
     aiConfig = await r.json();
-    $('#ai-status').textContent = aiConfig.configured ? `Генерация подключена · не больше ${aiConfig.dailyLimit} запусков в день на всю студию` : (aiConfig.message || 'Генерация ещё не подключена. Автору нужно добавить API-ключ в настройки сервера. Инструкция — в README проекта.');
+    $('#ai-status').textContent = aiConfig.configured ? (aiConfig.provider==='cloudflare'?'Генерация подключена':`Генерация подключена · не больше ${aiConfig.dailyLimit} запусков в день на всю студию`) : (aiConfig.message || 'Генерация ещё не подключена. Автору нужно проверить настройки сервера.');
     $('#ai-fields').hidden = !aiConfig.configured; $('#generate').disabled = !aiConfig.configured;
     $('#access-code').hidden = !aiConfig.requiresCode; $('label[for="access-code"]').hidden = !aiConfig.requiresCode;
+    const cloudflare=aiConfig.provider==='cloudflare';
+    $('#ai-quality').hidden=cloudflare; $('label[for="ai-quality"]').hidden=cloudflare;
+    $('#ai-fields .modal-footnote').textContent=cloudflare?'Фото обрабатывается Cloudflare AI в пределах бесплатной дневной квоты.':'Фото отправится в OpenAI. Каждое нажатие — один платный запрос.';
   } catch { aiConfig = null; $('#ai-status').textContent = 'Сервер генерации пока недоступен. Редактор продолжает работать. Для подключения посмотрите README проекта.'; $('#generate').disabled = true; $('#ai-fields').hidden = true; }
 }
 $('#ai').onclick = () => { aiDialog.showModal(); checkApi(); };
@@ -296,10 +299,10 @@ async function generateIllustration({automatic=false}={}) {
     }
     const generationRevision = revision;
     aiDialog.close(); setBusy(true,'Создаём объёмную иллюстрацию…');
-    const c = document.createElement('canvas'), scale=Math.min(1,1600/Math.max(sourceImage.width,sourceImage.height));c.width=Math.round(sourceImage.width*scale);c.height=Math.round(sourceImage.height*scale);c.getContext('2d').drawImage(sourceImage,0,0,c.width,c.height);
+    const c = document.createElement('canvas'), maxSide=aiConfig.provider==='cloudflare'?512:1600, scale=Math.min(1,maxSide/Math.max(sourceImage.width,sourceImage.height));c.width=Math.round(sourceImage.width*scale);c.height=Math.round(sourceImage.height*scale);c.getContext('2d').drawImage(sourceImage,0,0,c.width,c.height);
     const r = await fetch(`${apiBase}/api/generate`,{method:'POST',headers:{'Content-Type':'application/json','X-Studio-Code':code},body:JSON.stringify({image:c.toDataURL('image/jpeg',.9),palette:state.palette,colors:state.palette==='custom'?[...state.customColors]:undefined,style:state.style,detail:state.detail,format:state.format,quality:automatic?'low':$('#ai-quality').value}),signal:AbortSignal.timeout(240000)});
     const result = await r.json(); if(!r.ok)throw Error(result.error||'Не удалось создать иллюстрацию.');
-    if(!/^data:image\/png;base64,/.test(result.image))throw Error('Сервер вернул неизвестный формат изображения.');
+    if(!/^data:image\/(png|jpeg|webp);base64,/.test(result.image))throw Error('Сервер вернул неизвестный формат изображения.');
     await getImage(result.image);
     if(revision!==generationRevision)throw Error('Проект изменился во время генерации.');
     remember();state.generated=result.image;state.generatedPalette=state.palette;state.generatedColors=state.palette==='custom'?[...state.customColors]:null;state.demo=false;original=false;await refreshImages();sync();toast('AI-иллюстрация готова.');
