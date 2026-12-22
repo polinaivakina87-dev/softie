@@ -164,7 +164,7 @@ for (const input of $$('[data-custom-color], [data-custom-hex]')) {
   input.addEventListener('keydown', e => {if(e.key==='Enter'){e.preventDefault();input.blur();}});
 }
 $$('[data-text-palette]').forEach(button => button.onclick = () => {const layer=currentLayer();if(!layer)return;remember();layer.color=paletteFor(state).colors[Number(button.dataset.textPalette)];showSelection=true;original=false;sync();render();});
-const presets = { dream: { softness:25, grain:18, detail:65, saturation:105, palette:'electric' }, clay:{ softness:40, grain:8, detail:40, saturation:90, palette:'candy' }, acid:{ softness:5, grain:40, detail:85, saturation:145, palette:'garden' } };
+const presets = { dream: { softness:100, grain:18, detail:65, saturation:105, palette:'electric' }, clay:{ softness:40, grain:8, detail:40, saturation:90, palette:'candy' }, acid:{ softness:5, grain:40, detail:85, saturation:145, palette:'garden' } };
 $$('[data-style]').forEach(b => b.onclick = () => { remember(); state.style = b.dataset.style; const keepCustom=state.palette==='custom';Object.assign(state, presets[state.style]);if(keepCustom)state.palette='custom'; original = false; sync(); render(); });
 $('#reset-effects').onclick = () => { remember(); const keepCustom=state.palette==='custom';Object.assign(state, presets.dream, {style:'dream'});if(keepCustom)state.palette='custom'; original = false; sync(); render(); };
 $('#text-visible').onchange = e => { remember(); state.textVisible = e.target.checked; original = false; sync(); render(); };

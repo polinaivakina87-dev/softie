@@ -7,7 +7,7 @@ export const PALETTES = {
 };
 export const FONTS = { poster: { name: 'Плакатный', family: '"Oswald", "Arial Narrow", Impact, sans-serif', weight: 500 }, grotesk: { name: 'Гротеск', family: 'Arial, Helvetica, sans-serif', weight: 900 }, serif: { name: 'Антиква', family: 'Georgia, serif', weight: 700 }, mono: { name: 'Моно', family: '"Courier New", monospace', weight: 700 }, rounded: { name: 'Мягкий', family: '"Trebuchet MS", Arial, sans-serif', weight: 700 } };
 export const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-export const defaults = () => ({ name: 'Маленькие радости', format: 'poster', palette: 'electric', customColors: null, customBase: 'electric', generatedColors: null, style: 'dream', detail: 65, softness: 25, grain: 18, saturation: 105, textVisible: true, motion: {preset:'none',amount:35,duration:8}, source: './flowers.png', generated: null, demo: true, layers: [
+export const defaults = () => ({ name: 'Маленькие радости', format: 'poster', palette: 'electric', customColors: null, customBase: 'electric', generatedColors: null, style: 'dream', detail: 65, softness: 100, grain: 18, saturation: 105, textVisible: true, motion: {preset:'none',amount:35,duration:8}, source: './flowers.png', generated: null, demo: true, layers: [
   { id: 'headline', text: 'ЦВЕТИ\nВ СВОЁМ\nТЕМПЕ.', x: .065, y: .055, size: 110, font: 'grotesk', color: '#ffffff', align: 'left', width: .87, lineHeight: .88 },
   { id: 'caption', text: 'маленькие радости,\nбольшие чувства.', x: .06, y: .86, size: 32, font: 'grotesk', color: '#ffffff', align: 'left', width: .7, lineHeight: .95 },
   { id: 'signature', text: 'MADE OF LITTLE THINGS  /  2026', x: .06, y: .963, size: 14, font: 'mono', color: '#ffffff', align: 'left', width: .88, lineHeight: 1 }
