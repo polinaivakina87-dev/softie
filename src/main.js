@@ -252,8 +252,8 @@ $('#save').onclick = async () => {
 };
 // Only explicit photo uploads start automatic generation. Demo, undo, style
 // changes and imported results never start paid requests.
-$('#upload-new').innerHTML = `${icon('plus')}Загрузить фото → 3D`;
-$('#upload-new').insertAdjacentHTML('afterend','<p class="modal-footnote">После загрузки сразу создаём 3D-иллюстрацию. Фото отправляется в OpenAI; генерация оплачивается автором студии.</p>');
+$('#upload-new').innerHTML = `${icon('plus')}Загрузить фото`;
+$('#upload .upload-arrow')?.remove();
 $('#ai').innerHTML = `${icon('spark')}Настройки AI ${icon('arrow')}`;
 const apiBase = (window.SOFTIE_API_BASE || '').replace(/\/$/,'');
 const aiDialog = $('#ai-dialog');
@@ -273,7 +273,7 @@ async function checkApi() {
     const r = await fetch(`${apiBase}/api/config`, {signal:AbortSignal.timeout(8000)});
     if (!r.ok || !r.headers.get('content-type')?.includes('application/json')) throw Error();
     aiConfig = await r.json();
-    $('#ai-status').textContent = aiConfig.configured ? `Генерация подключена · не больше ${aiConfig.dailyLimit} запусков в день на всю студию` : 'Генерация ещё не подключена. Автору нужно добавить API-ключ в настройки сервера. Инструкция — в README проекта.';
+    $('#ai-status').textContent = aiConfig.configured ? `Генерация подключена · не больше ${aiConfig.dailyLimit} запусков в день на всю студию` : (aiConfig.message || 'Генерация ещё не подключена. Автору нужно добавить API-ключ в настройки сервера. Инструкция — в README проекта.');
     $('#ai-fields').hidden = !aiConfig.configured; $('#generate').disabled = !aiConfig.configured;
     $('#access-code').hidden = !aiConfig.requiresCode; $('label[for="access-code"]').hidden = !aiConfig.requiresCode;
   } catch { aiConfig = null; $('#ai-status').textContent = 'Сервер генерации пока недоступен. Редактор продолжает работать. Для подключения посмотрите README проекта.'; $('#generate').disabled = true; $('#ai-fields').hidden = true; }
